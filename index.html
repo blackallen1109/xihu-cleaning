@@ -1,0 +1,1529 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>國立溪湖高中整潔評分系統</title>
+
+  <!-- PWA 全螢幕與專屬圖示設定 -->
+  <link rel="manifest" href="./manifest.json">
+  <meta name="theme-color" content="#1d4ed8">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="溪高整潔">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <link rel="icon" type="image/png" href="./icon-192.png">
+
+  <!-- Google 官方登入元件（Google Identity Services） -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Microsoft JhengHei", "PingFang TC", sans-serif;
+      background: #f2f4f7;
+      color: #1f2937;
+      padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+    }
+    .header {
+      background: linear-gradient(135deg, #1d4ed8, #2563eb);
+      color: #fff;
+      padding: calc(14px + env(safe-area-inset-top, 0px)) 14px 12px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+    }
+    .header h1 { margin: 0; font-size: 16px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .user-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 6px; }
+    .user-badge { font-size: 12px; opacity: 0.92; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .header-auth-btn { background: rgba(255,255,255,0.2); color: #fff; border: 1px solid rgba(255,255,255,0.45); border-radius: 999px; padding: 3px 10px; font-size: 11px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+    .tabs { display: grid; grid-template-columns: repeat(4, 1fr); background: rgba(255,255,255,0.18); border-radius: 10px; padding: 4px; margin-top: 10px; gap: 4px; }
+    .tab { text-align: center; padding: 8px 2px; border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer; color: rgba(255,255,255,0.9); transition: 0.2s; white-space: nowrap; }
+    .tab.active { background: #fff; color: #1d4ed8; box-shadow: 0 1px 4px rgba(0,0,0,0.15); }
+    .container { max-width: 600px; margin: 14px auto; padding: 0 14px; }
+
+    /* 安裝成獨立 App 引導條（僅在一般瀏覽器開啟時顯示，安裝後自動隱藏） */
+    .install-banner {
+      background: linear-gradient(135deg, #eff6ff, #dbeafe);
+      border: 1.5px solid #93c5fd;
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .install-banner-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .install-banner-left img { width: 38px; height: 38px; border-radius: 9px; flex-shrink: 0; box-shadow: 0 1px 4px rgba(0,0,0,0.15); }
+    .install-banner-title { font-size: 13px; font-weight: 800; color: #1e3a8a; }
+    .install-banner-sub { font-size: 11px; color: #475569; margin-top: 1px; }
+    .install-banner-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .install-btn { background: #1d4ed8; color: #fff; border: none; border-radius: 8px; padding: 7px 11px; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+    .install-dismiss { background: transparent; color: #64748b; border: none; font-size: 16px; cursor: pointer; padding: 2px 4px; }
+
+    .config-alert {
+      background: #fffbeb;
+      border: 1.5px solid #f59e0b;
+      color: #92400e;
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 12px;
+      font-size: 12px;
+      line-height: 1.6;
+    }
+
+    .card { background: #fff; border-radius: 14px; padding: 16px; margin-bottom: 14px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+    .label { font-size: 14px; font-weight: 700; margin-bottom: 10px; color: #374151; display: flex; justify-content: space-between; align-items: center; }
+    select, textarea, input[type="date"], input[type="text"] { width: 100%; padding: 11px 12px; border: 1.5px solid #d1d5db; border-radius: 10px; font-size: 15px; background: #fff; outline: none; }
+    select:focus, textarea:focus, input[type="date"]:focus, input[type="text"]:focus { border-color: #2563eb; }
+    .area-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .area-btn { border: 1.5px solid #e5e7eb; background: #f9fafb; border-radius: 12px; padding: 12px 8px; text-align: center; font-size: 15px; font-weight: 600; cursor: pointer; transition: 0.15s; }
+    .area-btn.active { border-color: #2563eb; background: #eff6ff; color: #1d4ed8; }
+
+    .item-group-title { font-size: 12px; font-weight: 800; padding: 6px 10px; border-radius: 8px; margin: 10px 0 8px; }
+    .igt-deduct { background: #fef2f2; color: #b91c1c; }
+    .igt-bonus { background: #f0fdf4; color: #15803d; margin-top: 14px; }
+
+    .item-row { display: flex; align-items: center; justify-content: space-between; padding: 12px; border: 1.5px solid #e5e7eb; border-radius: 10px; margin-bottom: 8px; cursor: pointer; transition: 0.15s; }
+    .item-row.checked { border-color: #dc2626; background: #fef2f2; }
+    .item-row.checked-bonus { border-color: #16a34a; background: #f0fdf4; }
+    .item-row input { display: none; }
+    .item-text { font-size: 14px; font-weight: 500; padding-right: 8px; }
+    .badge { font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 20px; white-space: nowrap; }
+    .b-5 { background: #fef3c7; color: #b45309; }
+    .b-10 { background: #ffedd5; color: #c2410c; }
+    .b-25 { background: #fee2e2; color: #b91c1c; }
+    .b-plus { background: #dcfce7; color: #15803d; }
+
+    .photo-btn { display: block; text-align: center; padding: 12px; border: 2px dashed #93c5fd; border-radius: 10px; background: #eff6ff; color: #1d4ed8; font-weight: 600; cursor: pointer; }
+    .preview-grid { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+    .preview-grid img { width: 76px; height: 76px; object-fit: cover; border-radius: 8px; border: 1px solid #d1d5db; }
+    .bottom-bar {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      background: #fff;
+      padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+      box-shadow: 0 -2px 10px rgba(0,0,0,0.08);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      z-index: 20;
+    }
+    .score-box { font-size: 12px; color: #6b7280; min-width: 112px; }
+    .score-num { font-size: 18px; font-weight: 800; color: #374151; }
+    .score-num.neg { color: #dc2626; }
+    .score-num.pos { color: #16a34a; }
+    .submit-btn { flex: 1; background: #2563eb; color: #fff; border: none; border-radius: 12px; padding: 14px; font-size: 16px; font-weight: 700; cursor: pointer; }
+    .submit-btn:disabled { background: #9ca3af; }
+    .hidden { display: none !important; }
+    .toast { position: fixed; top: calc(78px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); background: #111827; color: #fff; padding: 12px 20px; border-radius: 30px; font-size: 14px; font-weight: 600; z-index: 999; box-shadow: 0 4px 12px rgba(0,0,0,0.25); white-space: nowrap; max-width: 92vw; overflow: hidden; text-overflow: ellipsis; }
+
+    /* 學校 Google 帳號登入鎖定卡片 */
+    .login-card { text-align: center; padding: 28px 20px; }
+    .login-icon { width: 56px; height: 56px; margin: 0 auto 12px; border-radius: 50%; background: #eff6ff; color: #1d4ed8; font-size: 26px; display: flex; align-items: center; justify-content: center; }
+    .login-title { font-size: 18px; font-weight: 800; color: #111827; margin-bottom: 6px; }
+    .login-desc { font-size: 13px; color: #6b7280; line-height: 1.6; margin-bottom: 20px; }
+    .gsi-wrap { display: flex; justify-content: center; min-height: 44px; margin: 8px 0; }
+    .login-status { font-size: 13px; color: #2563eb; font-weight: 700; margin-top: 10px; }
+    .login-error { margin-top: 16px; text-align: left; background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; border-radius: 10px; padding: 12px; font-size: 13px; line-height: 1.5; }
+    .domain-hint { margin-top: 14px; font-size: 12px; color: #6b7280; background: #f9fafb; border-radius: 8px; padding: 8px 10px; }
+
+    /* 子頁籤與共用控制列 */
+    .sub-tabs { display: flex; gap: 6px; margin-bottom: 12px; }
+    .sub-tab { flex: 1; text-align: center; padding: 10px 6px; border-radius: 10px; border: 1.5px solid #d1d5db; background: #fff; font-size: 13px; font-weight: 700; color: #4b5563; cursor: pointer; }
+    .sub-tab.active { border-color: #2563eb; background: #eff6ff; color: #1d4ed8; }
+    .rank-toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; }
+    .refresh-btn { padding: 11px 14px; background: #eff6ff; color: #1d4ed8; border: 1.5px solid #bfdbfe; border-radius: 10px; font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+    .save-week-btn { width: 100%; padding: 11px; margin-bottom: 12px; background: #16a34a; color: #fff; border: none; border-radius: 10px; font-size: 14px; font-weight: 700; cursor: pointer; }
+    .save-week-btn:disabled { background: #9ca3af; }
+    .grade-pills { display: flex; gap: 6px; margin-bottom: 12px; }
+    .grade-pill { flex: 1; text-align: center; padding: 8px 4px; border-radius: 10px; border: 1.5px solid #e5e7eb; background: #f9fafb; font-size: 13px; font-weight: 700; color: #4b5563; cursor: pointer; }
+    .grade-pill.active { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
+
+    /* 前五優良 & 後五待加強摘要看板 */
+    .hl-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+    .hl-box { border-radius: 12px; padding: 12px; font-size: 13px; }
+    .hl-top { background: #f0fdf4; border: 1.5px solid #bbf7d0; }
+    .hl-bottom { background: #fef2f2; border: 1.5px solid #fecaca; }
+    .hl-title { font-weight: 800; font-size: 13px; margin-bottom: 8px; display: flex; align-items: center; gap: 4px; }
+    .hl-top .hl-title { color: #15803d; }
+    .hl-bottom .hl-title { color: #b91c1c; }
+    .hl-item { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; border-bottom: 1px dashed rgba(0,0,0,0.08); font-size: 12px; }
+    .hl-item:last-child { border-bottom: none; }
+    .hl-cls { font-weight: 700; color: #1f2937; }
+    .hl-sc-top { font-weight: 800; color: #15803d; }
+    .hl-sc-bot { font-weight: 800; color: #dc2626; }
+    .hl-empty { font-size: 12px; color: #9ca3af; padding: 6px 0; }
+
+    .tier-badge { display: inline-block; font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 6px; margin-left: 6px; vertical-align: middle; }
+    .tier-top { background: #dcfce7; color: #15803d; border: 1px solid #86efac; }
+    .tier-bottom { background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; }
+
+    .rank-row { padding: 12px; border-bottom: 1px solid #f3f4f6; transition: 0.15s; }
+    .rank-row:last-child { border-bottom: none; }
+    .rank-row.clickable { cursor: pointer; }
+    .rank-row.clickable:active { transform: scale(0.99); background: #eff6ff; }
+    .rank-row.top-row { background: #f0fdf4; border-radius: 10px; margin-bottom: 6px; border-bottom: none; }
+    .rank-row.fail-row { background: #fef2f2; border-radius: 10px; margin-bottom: 6px; border-bottom: none; }
+    .rank-top { display: flex; align-items: center; justify-content: space-between; }
+    .rank-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .rank-num { width: 36px; height: 36px; border-radius: 10px; background: #eff6ff; color: #1d4ed8; font-weight: 800; font-size: 13px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .rank-1 { background: #fef3c7; color: #b45309; font-size: 17px; border-radius: 50%; }
+    .rank-2 { background: #e5e7eb; color: #374151; font-size: 17px; border-radius: 50%; }
+    .rank-3 { background: #ffedd5; color: #9a3412; font-size: 17px; border-radius: 50%; }
+    .rank-cls { font-size: 16px; font-weight: 700; color: #111827; display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+    .rank-pill-sm { font-size: 11px; font-weight: 700; color: #4b5563; background: #f3f4f6; padding: 1px 6px; border-radius: 6px; }
+    .rank-sub { font-size: 12px; color: #6b7280; margin-top: 3px; word-break: break-all; }
+    .detail-hint { display: inline-flex; align-items: center; gap: 4px; margin-top: 5px; font-size: 11px; font-weight: 700; color: #1d4ed8; background: #eff6ff; border: 1px solid #bfdbfe; padding: 2px 8px; border-radius: 999px; }
+    .rank-right { text-align: right; flex-shrink: 0; margin-left: 8px; }
+    .rank-score { font-size: 18px; font-weight: 800; color: #16a34a; }
+    .rank-score.bonus { color: #0284c7; }
+    .rank-score.fail { color: #dc2626; }
+    .fail-tag { display: inline-block; font-size: 11px; font-weight: 700; background: #dc2626; color: #fff; padding: 2px 6px; border-radius: 6px; margin-top: 2px; }
+
+    .week-chips { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin-top: 10px; }
+    .day-chip { text-align: center; padding: 5px 2px; border-radius: 8px; font-size: 11px; font-weight: 600; background: #f3f4f6; color: #6b7280; }
+    .day-chip .d-lbl { display: block; font-size: 10px; opacity: 0.8; }
+    .day-chip .d-val { display: block; font-size: 12px; font-weight: 800; margin-top: 1px; }
+    .chip-bonus { background: #dbeafe; color: #1d4ed8; }
+    .chip-full { background: #dcfce7; color: #15803d; }
+    .chip-deduct { background: #fef3c7; color: #b45309; }
+    .chip-fail { background: #fee2e2; color: #b91c1c; }
+    .chip-holiday { background: #e5e7eb; color: #6b7280; }
+
+    /* 彈窗共用樣式 */
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.72); z-index: 100; display: flex; align-items: flex-end; justify-content: center; padding: 0; }
+    @media (min-width: 600px) { .modal-backdrop { align-items: center; padding: 20px; } }
+    .modal-sheet { width: 100%; max-width: 560px; max-height: 86vh; background: #fff; border-radius: 18px 18px 0 0; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 12px 32px rgba(0,0,0,0.28); }
+    @media (min-width: 600px) { .modal-sheet { border-radius: 16px; } }
+    .modal-header { padding: 14px 16px; background: #1d4ed8; color: #fff; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .modal-title { font-size: 15px; font-weight: 800; }
+    .modal-close { background: rgba(255,255,255,0.2); color: #fff; border: none; width: 32px; height: 32px; border-radius: 50%; font-size: 18px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .modal-body { padding: 14px 16px calc(24px + env(safe-area-inset-bottom, 0px)); overflow-y: auto; }
+    .modal-summary { display: flex; justify-content: space-between; align-items: center; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; font-size: 13px; }
+    .rec-card { border: 1.5px solid #e5e7eb; border-radius: 12px; padding: 12px; margin-bottom: 10px; background: #fff; }
+    .rec-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid #f3f4f6; }
+    .rec-area { font-size: 14px; font-weight: 800; color: #1e3a8a; }
+    .rec-time { font-size: 11px; color: #6b7280; margin-left: 6px; font-weight: 500; }
+    .rec-item-list { list-style: none; padding: 0; margin: 0 0 8px 0; }
+    .rec-item-list li { font-size: 13px; padding: 5px 8px; border-radius: 8px; margin-bottom: 5px; font-weight: 600; }
+    .rec-item-ded { background: #fef2f2; color: #b91c1c; border-left: 3px solid #dc2626; }
+    .rec-item-bon { background: #f0fdf4; color: #15803d; border-left: 3px solid #16a34a; }
+    .rec-note { font-size: 12px; color: #475569; background: #f8fafc; border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; }
+    .rec-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; margin-top: 8px; }
+    .rec-photo-link { display: block; border: 1px solid #cbd5e1; border-radius: 10px; overflow: hidden; text-decoration: none; background: #f1f5f9; }
+    .rec-photo-link img { width: 100%; height: 110px; object-fit: cover; display: block; }
+    .rec-photo-cap { font-size: 11px; text-align: center; padding: 4px; color: #1d4ed8; font-weight: 700; background: #eff6ff; }
+
+    /* iOS 安裝步驟清單 */
+    .ios-step { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; background: #f8fafc; border-radius: 10px; margin-bottom: 8px; font-size: 13px; line-height: 1.5; }
+    .ios-step-num { width: 24px; height: 24px; border-radius: 50%; background: #1d4ed8; color: #fff; font-size: 12px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+
+    /* 公開評分輪值（學號） */
+    .privacy-note { font-size: 12px; color: #1d4ed8; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 10px; padding: 9px 12px; margin-bottom: 12px; }
+    .roster-day-card { border: 1.5px solid #e5e7eb; border-radius: 12px; padding: 12px; margin-bottom: 10px; background: #fff; }
+    .roster-day-head { font-size: 14px; font-weight: 800; color: #1d4ed8; margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid #f3f4f6; display: flex; justify-content: space-between; align-items: center; }
+    .roster-entry { margin-bottom: 8px; }
+    .roster-entry:last-child { margin-bottom: 0; }
+    .roster-area { font-size: 12px; font-weight: 700; color: #4b5563; margin-bottom: 5px; }
+    .id-chip-wrap { display: flex; flex-wrap: wrap; gap: 6px; }
+    .id-chip { display: inline-block; background: #f3f4f6; border: 1px solid #d1d5db; color: #111827; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; font-weight: 700; padding: 4px 10px; border-radius: 8px; }
+
+    /* 掃區分配表 */
+    .zone-card { border: 1.5px solid #e5e7eb; border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; background: #fff; }
+    .zone-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+    .zone-cls { font-size: 15px; font-weight: 800; color: #1d4ed8; background: #eff6ff; padding: 3px 10px; border-radius: 8px; }
+    .zone-body { font-size: 13px; color: #374151; line-height: 1.65; white-space: pre-line; }
+
+    /* 校區平面圖 */
+    .map-card-box { border: 1.5px solid #cbd5e1; border-radius: 12px; overflow: hidden; background: #f8fafc; margin-bottom: 14px; }
+    .map-tip { font-size: 12px; color: #1e40af; background: #eff6ff; padding: 8px 12px; border-bottom: 1px solid #dbeafe; font-weight: 600; }
+    .campus-map-img { width: 100%; height: auto; display: block; cursor: zoom-in; background: #fff; }
+    .map-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px; background: #fff; border-top: 1px solid #e5e7eb; }
+    .map-btn { display: flex; align-items: center; justify-content: center; gap: 4px; padding: 10px 8px; border-radius: 10px; font-size: 13px; font-weight: 700; cursor: pointer; text-decoration: none; border: none; }
+    .map-btn-pri { background: #2563eb; color: #fff; }
+    .map-btn-sec { background: #eff6ff; color: #1d4ed8; border: 1.5px solid #bfdbfe; }
+
+    .zoom-modal-sheet { width: 100%; max-width: 960px; height: 92vh; background: #0f172a; border-radius: 14px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 12px 36px rgba(0,0,0,0.45); }
+    .zoom-toolbar { padding: 10px 14px; background: #1e293b; color: #fff; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .zoom-ctrl-group { display: flex; align-items: center; gap: 6px; }
+    .zoom-btn { background: rgba(255,255,255,0.16); color: #fff; border: 1px solid rgba(255,255,255,0.28); border-radius: 8px; padding: 6px 10px; font-size: 13px; font-weight: 700; cursor: pointer; }
+    .zoom-viewport { flex: 1; overflow: auto; -webkit-overflow-scrolling: touch; padding: 10px; background: #0f172a; text-align: center; }
+    .zoom-viewport img { height: auto; border-radius: 8px; background: #fff; display: inline-block; transition: width 0.15s ease; }
+
+    .map-sec-title { font-size: 14px; font-weight: 800; color: #1f2937; margin: 14px 0 8px; display: flex; align-items: center; gap: 6px; }
+    .ref-table { width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 10px; }
+    .ref-table th, .ref-table td { border: 1px solid #e5e7eb; padding: 7px 6px; text-align: center; vertical-align: middle; }
+    .ref-table th { background: #eff6ff; color: #1d4ed8; font-weight: 700; }
+    .cls-tag { font-weight: 800; color: #1d4ed8; }
+
+    @media (max-width: 400px) {
+      .hl-grid { grid-template-columns: 1fr; }
+      .tab { font-size: 11px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1><span>🧹 國立溪湖高中整潔評分系統</span><span id="todayLabel" style="font-size:12px; font-weight:400; white-space:nowrap;"></span></h1>
+    <div class="user-row">
+      <div class="user-badge" id="userEmail">訪客檢視模式（成績與輪值查詢）</div>
+      <button class="header-auth-btn" id="headerAuthBtn" onclick="onHeaderAuthClick()">學校帳號登入</button>
+    </div>
+    <div class="tabs">
+      <div class="tab active" id="tabStats" onclick="switchMode('stats')">📊 成績排名</div>
+      <div class="tab" id="tabScore" onclick="switchMode('score')">🔒 班級評分</div>
+      <div class="tab" id="tabSignoff" onclick="switchMode('signoff')">🔒 巡檢簽退</div>
+      <div class="tab" id="tabPublic" onclick="switchMode('public')">📋 輪值掃區</div>
+    </div>
+  </div>
+
+  <div class="container">
+    <!-- 安裝成手機獨立 App 引導列 -->
+    <div id="installBanner" class="install-banner hidden">
+      <div class="install-banner-left">
+        <img src="./icon-192.png" alt="溪高整潔圖示">
+        <div>
+          <div class="install-banner-title">安裝成獨立手機 App</div>
+          <div class="install-banner-sub">桌面專屬圖示・全螢幕無網址列</div>
+        </div>
+      </div>
+      <div class="install-banner-actions">
+        <button class="install-btn" id="installActionBtn" onclick="triggerInstallApp()">📲 安裝</button>
+        <button class="install-dismiss" onclick="dismissInstallBanner()" aria-label="關閉">×</button>
+      </div>
+    </div>
+
+    <!-- 若尚未填入設定值時的貼心提示 -->
+    <div id="configAlert" class="config-alert hidden"></div>
+
+    <!-- 模式 1（預設首頁）：每日各班統整 & 每週成績結算 -->
+    <div id="modeStats">
+      <div class="card">
+        <div class="sub-tabs">
+          <div class="sub-tab active" id="subDaily" onclick="switchStatsSub('daily')">📅 每日各班統整</div>
+          <div class="sub-tab" id="subWeekly" onclick="switchStatsSub('weekly')">🏆 每週結算成績</div>
+        </div>
+
+        <div class="rank-toolbar">
+          <input type="date" id="statsDate" onchange="loadStats()">
+          <button class="refresh-btn" onclick="loadStats()">🔄 更新</button>
+        </div>
+
+        <button class="save-week-btn hidden" id="saveWeekBtn" onclick="saveWeeklyToSheet()">
+          💾 將本週結算寫入試算表（含優良／待加強）
+        </button>
+
+        <div class="grade-pills">
+          <div class="grade-pill active" id="pill1" onclick="selectGrade('1')">高一</div>
+          <div class="grade-pill" id="pill2" onclick="selectGrade('2')">高二</div>
+          <div class="grade-pill" id="pill3" onclick="selectGrade('3')">高三</div>
+        </div>
+
+        <div id="statsSummary" style="font-size:12px; color:#6b7280; margin-bottom:10px;"></div>
+        <div id="weeklyHighlights" class="hidden"></div>
+        <div id="statsList">載入成績中...</div>
+      </div>
+    </div>
+
+    <!-- 登入鎖定畫面（使用 Google Identity Services 驗證學校信箱） -->
+    <div id="modeLogin" class="hidden">
+      <div class="card login-card">
+        <div class="login-icon">🔐</div>
+        <div class="login-title">評分員身分驗證</div>
+        <div class="login-desc">
+          「班級評分」與「巡檢簽退」僅限評分員使用。<br>
+          請點擊下方按鈕，以學校 Google 帳號登入解鎖。
+        </div>
+
+        <div class="gsi-wrap">
+          <div id="gSignInBtn"></div>
+        </div>
+        <div id="loginStatusText" class="login-status hidden"></div>
+        <div id="loginErrorBox" class="login-error hidden"></div>
+        <div class="domain-hint" id="domainHint">限使用學校 Google 帳號（Gmail）登入</div>
+      </div>
+    </div>
+
+    <!-- 模式 2：班級評分（扣分＋加分） -->
+    <div id="modeScore" class="hidden">
+      <div class="card">
+        <div class="label">1. 選擇受評班級</div>
+        <select id="classSelect"><option value="">載入班級中...</option></select>
+      </div>
+
+      <div class="card">
+        <div class="label">2. 選擇掃區類別</div>
+        <div class="area-grid" id="areaGrid">
+          <div class="area-btn active" onclick="selectArea('教室內掃', this)">🏫 教室內掃</div>
+          <div class="area-btn" onclick="selectArea('外掃區', this)">🌳 外掃區</div>
+          <div class="area-btn" onclick="selectArea('廁所', this)">🚻 廁所</div>
+          <div class="area-btn" onclick="selectArea('資源回收', this)">♻️ 資源回收</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="label"><span>3. 勾選扣分／加分項目</span><span id="areaTag" style="font-size:12px; color:#2563eb;">教室內掃</span></div>
+        <div id="itemsContainer"></div>
+      </div>
+
+      <div class="card">
+        <div class="label">4. 現場拍照上傳（最多 3 張，自動壓縮加速）</div>
+        <label class="photo-btn">
+          📷 點此拍照或選擇照片
+          <input type="file" id="photoInput" accept="image/*" multiple style="display:none" onchange="handlePhotos(this.files)">
+        </label>
+        <div class="preview-grid" id="photoPreview"></div>
+      </div>
+
+      <div class="card">
+        <div class="label">5. 補充說明（選填）</div>
+        <textarea id="scoreNote" rows="2" placeholder="例如：後門走廊有飲料杯未清，或主動協助刮除積水"></textarea>
+      </div>
+    </div>
+
+    <!-- 模式 3：巡檢簽退 -->
+    <div id="modeSignoff" class="hidden">
+      <div class="card">
+        <div class="label">勾選今日已完成巡檢的掃區</div>
+        <div id="signoffAreas"></div>
+      </div>
+      <div class="card">
+        <div class="label">巡檢備註（選填）</div>
+        <textarea id="signoffNote" rows="3" placeholder="若無特殊狀況可留空"></textarea>
+      </div>
+    </div>
+
+    <!-- 模式 4（公開）：評分輪值（學號）＋掃區分配＋校區平面圖 -->
+    <div id="modePublic" class="hidden">
+      <div class="card">
+        <div class="sub-tabs">
+          <div class="sub-tab active" id="subPubRoster" onclick="switchPublicSub('roster')">👥 評分輪值</div>
+          <div class="sub-tab" id="subPubZones" onclick="switchPublicSub('zones')">🧹 掃區分配</div>
+          <div class="sub-tab" id="subPubMap" onclick="switchPublicSub('map')">🗺️ 校區平面圖</div>
+        </div>
+
+        <div id="pubRosterPane">
+          <div class="privacy-note">🔒 為保護個資，本公告僅公開每日評分人員「學號」，不顯示姓名。</div>
+          <div class="rank-toolbar">
+            <select id="rosterWeekSelect" onchange="renderRoster()"></select>
+            <button class="refresh-btn" onclick="loadPublicInfo(true)">🔄 更新</button>
+          </div>
+          <div id="rosterContainer">載入輪值名單中...</div>
+        </div>
+
+        <div id="pubZonesPane" class="hidden">
+          <div class="rank-toolbar">
+            <input type="text" id="zoneSearch" placeholder="搜尋班級或地點（如：108、廁所、活動中心、乙梯）" oninput="renderZones()">
+          </div>
+          <div class="grade-pills">
+            <div class="grade-pill active" id="zpillAll" onclick="selectZoneGrade('all')">全部 (45班)</div>
+            <div class="grade-pill" id="zpill1" onclick="selectZoneGrade('1')">高一</div>
+            <div class="grade-pill" id="zpill2" onclick="selectZoneGrade('2')">高二</div>
+            <div class="grade-pill" id="zpill3" onclick="selectZoneGrade('3')">高三</div>
+          </div>
+          <div id="zoneSummary" style="font-size:12px; color:#6b7280; margin-bottom:10px;"></div>
+          <div id="zoneList">載入掃區分配表中...</div>
+        </div>
+
+        <div id="pubMapPane" class="hidden">
+          <div class="map-card-box">
+            <div class="map-tip">💡 點擊平面圖可全螢幕放大縮放檢視各區負責班級與樓梯位置</div>
+            <img id="campusMapImg" class="campus-map-img" src="./campus-map.webp" alt="國立溪湖高中 115學年度校區整潔區域平面圖" onclick="openMapZoom()">
+            <div class="map-actions">
+              <button type="button" class="map-btn map-btn-pri" onclick="openMapZoom()">🔍 放大全螢幕觀看</button>
+              <a id="campusMapDownload" class="map-btn map-btn-sec" href="./campus-map.webp" download="國立溪湖高中115學年度校區整潔區域平面圖.webp">⬇️ 下載平面圖</a>
+            </div>
+          </div>
+
+          <div class="map-sec-title">🏢 教學大樓與行政／資源大樓樓層對照</div>
+          <table class="ref-table">
+            <thead>
+              <tr><th>樓層</th><th>行政 A棟</th><th>A棟廁所</th><th>資源中心</th><th>資源廁所</th><th>科藝教 E棟</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>6F</td><td class="cls-tag">114</td><td class="cls-tag">114</td><td>—</td><td>—</td><td>—</td></tr>
+              <tr><td>5F</td><td class="cls-tag">113</td><td class="cls-tag">113</td><td class="cls-tag">102</td><td class="cls-tag">102</td><td class="cls-tag">305</td></tr>
+              <tr><td>4F</td><td class="cls-tag">203</td><td class="cls-tag">203</td><td class="cls-tag">102</td><td class="cls-tag">102</td><td class="cls-tag">308</td></tr>
+              <tr><td>3F</td><td class="cls-tag">105</td><td class="cls-tag">105</td><td class="cls-tag">207</td><td class="cls-tag">207</td><td class="cls-tag">306</td></tr>
+              <tr><td>2F</td><td class="cls-tag">111</td><td class="cls-tag">111</td><td class="cls-tag">212</td><td class="cls-tag">212</td><td class="cls-tag">309</td></tr>
+              <tr><td>1F</td><td class="cls-tag">107</td><td class="cls-tag">107</td><td class="cls-tag">205</td><td class="cls-tag">205</td><td class="cls-tag">310</td></tr>
+              <tr><td>B1</td><td>—</td><td>—</td><td class="cls-tag">205</td><td class="cls-tag">205</td><td class="cls-tag">211</td></tr>
+            </tbody>
+          </table>
+
+          <div class="map-sec-title">🚻 B、C、D 棟各樓層廁所與一樓負責班級</div>
+          <table class="ref-table">
+            <thead>
+              <tr><th>樓層</th><th>B棟廁所</th><th>C棟廁所</th><th>D棟廁所</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>5F</td><td class="cls-tag">115</td><td class="cls-tag">215</td><td class="cls-tag">男 313 / 女 315</td></tr>
+              <tr><td>4F</td><td class="cls-tag">112</td><td class="cls-tag">212</td><td class="cls-tag">310</td></tr>
+              <tr><td>3F</td><td class="cls-tag">108</td><td class="cls-tag">208</td><td class="cls-tag">307</td></tr>
+              <tr><td>2F</td><td class="cls-tag">104</td><td class="cls-tag">204</td><td class="cls-tag">304</td></tr>
+              <tr><td>1F（整層）</td><td class="cls-tag">103</td><td class="cls-tag">206</td><td class="cls-tag">301</td></tr>
+            </tbody>
+          </table>
+
+          <div class="map-sec-title">🚶 各棟聯絡走廊（西側／東側）</div>
+          <table class="ref-table">
+            <thead>
+              <tr><th>樓層</th><th>B-C 西</th><th>B-C 東</th><th>C-D 西</th><th>C-D 東</th><th>D-E 西</th><th>D-E 東</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>5F</td><td class="cls-tag">113</td><td class="cls-tag">115</td><td class="cls-tag">213</td><td class="cls-tag">214</td><td>—</td><td>—</td></tr>
+              <tr><td>4F</td><td class="cls-tag">109</td><td class="cls-tag">112</td><td class="cls-tag">209</td><td class="cls-tag">211</td><td>—</td><td>—</td></tr>
+              <tr><td>3F</td><td class="cls-tag">105</td><td class="cls-tag">108</td><td class="cls-tag">207</td><td class="cls-tag">208</td><td class="cls-tag">305</td><td class="cls-tag">307</td></tr>
+              <tr><td>2F</td><td class="cls-tag">101</td><td class="cls-tag">104</td><td class="cls-tag">201</td><td class="cls-tag">204</td><td class="cls-tag">301</td><td class="cls-tag">304</td></tr>
+              <tr><td>1F</td><td class="cls-tag">208</td><td class="cls-tag">103</td><td class="cls-tag">208</td><td class="cls-tag">103</td><td class="cls-tag">310</td><td class="cls-tag">103</td></tr>
+            </tbody>
+          </table>
+
+          <div class="map-sec-title">🪜 樓梯（甲梯～辛梯）與戶外／活動中心區域</div>
+          <table class="ref-table">
+            <thead>
+              <tr><th>區域／樓梯</th><th>負責班級</th><th>區域／樓梯</th><th>負責班級</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>甲梯（A棟西）</td><td class="cls-tag">114</td><td>活動中心 B1／1F／2-3F</td><td class="cls-tag">101 / 302 / 303</td></tr>
+              <tr><td>乙梯（AB東）</td><td class="cls-tag">108</td><td>活動中心前廣場・網球場</td><td class="cls-tag">201</td></tr>
+              <tr><td>丙梯（C棟西）</td><td class="cls-tag">206</td><td>操場西側／操場東側</td><td class="cls-tag">311 / 312</td></tr>
+              <tr><td>丁梯（D棟西）</td><td class="cls-tag">305</td><td>籃排球場／南側車道</td><td class="cls-tag">209 / 210</td></tr>
+              <tr><td>戊梯（CD東）</td><td class="cls-tag">307</td><td>溪高大草原・椰林大道</td><td class="cls-tag">202</td></tr>
+              <tr><td>己梯（BC東）</td><td class="cls-tag">112</td><td>書香亭・中庭噴水池</td><td class="cls-tag">104</td></tr>
+              <tr><td>庚梯（E棟西）</td><td class="cls-tag">311</td><td>中庭花園 B／C／D</td><td class="cls-tag">204 / 315 / 214</td></tr>
+              <tr><td>辛梯（E棟東）</td><td class="cls-tag">312</td><td>穿堂前廣場花園</td><td class="cls-tag">304</td></tr>
+              <tr><td>校門外人行道</td><td class="cls-tag">106</td><td>西側花圃／東側停車場</td><td class="cls-tag">109 / 110</td></tr>
+              <tr><td>宿舍西側車道</td><td class="cls-tag">213</td><td>東側圍牆車道／斜坡</td><td class="cls-tag">215 / 115</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 每日班級扣分原因與照片檢視彈窗 -->
+  <div id="detailModal" class="modal-backdrop hidden" onclick="closeDetailModal(event)">
+    <div class="modal-sheet" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <div class="modal-title" id="modalTitle">班級評分明細</div>
+        <button class="modal-close" onclick="closeDetailModal()">×</button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+    </div>
+  </div>
+
+  <!-- 校區平面圖全螢幕放大檢視彈窗 -->
+  <div id="mapZoomModal" class="modal-backdrop hidden" onclick="closeMapZoom(event)">
+    <div class="zoom-modal-sheet" onclick="event.stopPropagation()">
+      <div class="zoom-toolbar">
+        <div class="modal-title">🗺️ 115學年度校區整潔區域平面圖</div>
+        <div class="zoom-ctrl-group">
+          <button type="button" class="zoom-btn" onclick="adjustMapZoom(-40)">➖</button>
+          <button type="button" class="zoom-btn" id="zoomPctLabel" onclick="resetMapZoom()">100%</button>
+          <button type="button" class="zoom-btn" onclick="adjustMapZoom(40)">➕</button>
+          <button type="button" class="modal-close" onclick="closeMapZoom()">×</button>
+        </div>
+      </div>
+      <div class="zoom-viewport">
+        <img id="mapZoomImg" src="./campus-map.webp" alt="校區整潔區域平面圖放大檢視" style="width:100%;">
+      </div>
+    </div>
+  </div>
+
+  <!-- iPhone / iPad 安裝指引彈窗 -->
+  <div id="iosInstallModal" class="modal-backdrop hidden" onclick="closeIosModal(event)">
+    <div class="modal-sheet" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <div class="modal-title">📲 iPhone／iPad 安裝成獨立 App</div>
+        <button class="modal-close" onclick="closeIosModal()">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="ios-step">
+          <div class="ios-step-num">1</div>
+          <div>請使用 <b>Safari</b> 瀏覽器開啟本頁面，點選畫面最下方的 <b>「分享」圖示（方框＋向上箭頭 ⬆️）</b>。</div>
+        </div>
+        <div class="ios-step">
+          <div class="ios-step-num">2</div>
+          <div>選單往下滑動，點選 <b>「加入主畫面」➕</b>。</div>
+        </div>
+        <div class="ios-step">
+          <div class="ios-step-num">3</div>
+          <div>確認名稱為 <b>「溪高整潔」</b> 後點右上角 <b>「加入」</b>，桌面就會出現專屬藍白圖示，點開即為全螢幕獨立 App！</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 底部固定操作列 -->
+  <div class="bottom-bar hidden" id="bottomBar">
+    <div class="score-box" id="scoreSummary">本筆加減分<br><span class="score-num" id="totalNet">0 分</span></div>
+    <button class="submit-btn" id="submitBtn" onclick="submitData()">送出評分紀錄</button>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script>
+    // =========================================================================
+    // ★ 部署前只需修改以下 2 行設定即可完成連線 ★
+    // =========================================================================
+    const GAS_API_URL = '貼上你的_Apps_Script_exec網址';
+    const GOOGLE_CLIENT_ID = '貼上你的_Google_OAuth_用戶端ID.apps.googleusercontent.com';
+    // =========================================================================
+
+    const AUTH_STORAGE_KEY = 'xihu_cleaning_auth_v1';
+
+    const AREA_ITEMS = {
+      '教室內掃': {
+        deduct: [
+          { name: '地面零星垃圾未掃淨 (-5)', score: 5 },
+          { name: '黑板、講台或窗台未擦拭 (-5)', score: 5 },
+          { name: '掃具擺放凌亂未歸位 (-5)', score: 5 },
+          { name: '教室垃圾桶滿溢未倒 (-10)', score: 10 },
+          { name: '走廊地面明顯髒污或積水 (-10)', score: 10 },
+          { name: '教室完全未打掃 (-25)', score: 25 }
+        ],
+        bonus: [
+          { name: '窗戶玻璃擦拭光亮無水痕 (+3)', score: 3 },
+          { name: '黑板溝槽、板擦與講台極為整潔 (+3)', score: 3 },
+          { name: '掃具依序吊掛整齊且走廊一塵不染 (+3)', score: 3 },
+          { name: '教室內外全區維護極佳、桌椅整齊 (+5)', score: 5 }
+        ]
+      },
+      '外掃區': {
+        deduct: [
+          { name: '零星落葉或紙屑未清 (-5)', score: 5 },
+          { name: '掃具未歸位或遺留現場 (-5)', score: 5 },
+          { name: '水溝蓋阻塞或明顯積水 (-10)', score: 10 },
+          { name: '花圃／樓梯間垃圾堆積 (-10)', score: 10 },
+          { name: '外掃區完全未打掃 (-25)', score: 25 }
+        ],
+        bonus: [
+          { name: '花圃落葉與雜草主動清除乾淨 (+3)', score: 3 },
+          { name: '水溝蓋縫隙與死角清理徹底 (+3)', score: 3 },
+          { name: '樓梯扶手擦拭潔淨且無灰塵 (+3)', score: 3 },
+          { name: '雨後主動刮除積水或協助清理鄰近區域 (+5)', score: 5 }
+        ]
+      },
+      '廁所': {
+        deduct: [
+          { name: '洗手台水漬或鏡面未擦 (-5)', score: 5 },
+          { name: '衛生紙屑散落地面 (-5)', score: 5 },
+          { name: '便斗／馬桶未刷洗有污垢 (-10)', score: 10 },
+          { name: '垃圾桶滿溢或地面嚴重積水 (-10)', score: 10 },
+          { name: '廁所完全未打掃 (-25)', score: 25 }
+        ],
+        bonus: [
+          { name: '鏡面與洗手台擦拭乾爽無水漬 (+3)', score: 3 },
+          { name: '地面乾燥無異味、無積水 (+3)', score: 3 },
+          { name: '便斗／馬桶及隔間門板刷洗極淨 (+5)', score: 5 }
+        ]
+      },
+      '資源回收': {
+        deduct: [
+          { name: '寶特瓶／鋁箔包未壓扁 (-5)', score: 5 },
+          { name: '回收籃擺放凌亂 (-5)', score: 5 },
+          { name: '回收物未清洗有殘留液體 (-10)', score: 10 },
+          { name: '一般垃圾與回收物混雜 (-10)', score: 10 },
+          { name: '混入禁丟物（如玻璃瓶、廚餘）或完全未分類 (-25)', score: 25 }
+        ],
+        bonus: [
+          { name: '寶特瓶／鋁箔包／餐盒全數清洗壓扁且分類確實 (+3)', score: 3 },
+          { name: '紙箱拆解壓平捆綁整齊 (+3)', score: 3 },
+          { name: '回收籃擺放整齊、零混雜且無異味 (+5)', score: 5 }
+        ]
+      }
+    };
+
+    let currentMode = 'stats';
+    let pendingMode = 'score';
+    let isLoggedIn = false;
+    let currentIdToken = '';
+    let currentEmail = '';
+    let statsSubMode = 'daily';
+    let publicSubMode = 'roster';
+    let currentArea = '教室內掃';
+    let currentGrade = '1';
+    let zoneGrade = 'all';
+    let dailyData = null;
+    let weeklyData = null;
+    let publicData = null;
+    let selectedPhotos = [];
+    let mapZoomPct = 100;
+    let deferredInstallPrompt = null;
+    let gsiInitialized = false;
+
+    const todayObj = new Date();
+    const todayIso = `${todayObj.getFullYear()}-${String(todayObj.getMonth() + 1).padStart(2, '0')}-${String(todayObj.getDate()).padStart(2, '0')}`;
+    document.getElementById('todayLabel').textContent = todayIso;
+    document.getElementById('statsDate').value = todayIso;
+
+    // 註冊 PWA Service Worker
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+
+    // 偵測 PWA 安裝能力（Android 原生安裝提示 / iPhone Safari 教學指引）
+    const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+
+    window.addEventListener('beforeinstallprompt', e => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      if (!isStandalone && !sessionStorage.getItem('hide_install_banner')) {
+        document.getElementById('installBanner').classList.remove('hidden');
+      }
+    });
+
+    if (isIos && !isStandalone && !sessionStorage.getItem('hide_install_banner')) {
+      document.getElementById('installBanner').classList.remove('hidden');
+    }
+
+    function triggerInstallApp() {
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        deferredInstallPrompt.userChoice.then(choice => {
+          if (choice.outcome === 'accepted') {
+            document.getElementById('installBanner').classList.add('hidden');
+            showToast('✅ 正在安裝「溪高整潔」App...');
+          }
+          deferredInstallPrompt = null;
+        });
+      } else if (isIos) {
+        document.getElementById('iosInstallModal').classList.remove('hidden');
+      } else {
+        showToast('請點擊瀏覽器右上角選單 →「安裝應用程式」');
+      }
+    }
+
+    function dismissInstallBanner() {
+      document.getElementById('installBanner').classList.add('hidden');
+      sessionStorage.setItem('hide_install_banner', '1');
+    }
+
+    function closeIosModal(e) {
+      if (e && e.target && e.target.id !== 'iosInstallModal') return;
+      document.getElementById('iosInstallModal').classList.add('hidden');
+    }
+
+    // ==================== 呼叫後端 Apps Script API（零 CORS 問題） ====================
+    function isApiConfigured() {
+      return GAS_API_URL && GAS_API_URL.startsWith('https://script.google.com/') && !GAS_API_URL.includes('貼上你的');
+    }
+
+    function isClientIdConfigured() {
+      return GOOGLE_CLIENT_ID && GOOGLE_CLIENT_ID.endsWith('.apps.googleusercontent.com') && !GOOGLE_CLIENT_ID.includes('貼上你的');
+    }
+
+    async function callApi(action, params = {}) {
+      if (!isApiConfigured()) {
+        throw new Error('尚未於 index.html 設定 GAS_API_URL（Apps Script 網址）');
+      }
+      const res = await fetch(GAS_API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        redirect: 'follow',
+        body: JSON.stringify({ action, ...params })
+      });
+      if (!res.ok) throw new Error(`伺服器回應異常（HTTP ${res.status}）`);
+      const json = await res.json();
+      if (json.ok === false && action !== 'login') {
+        if (json.code === 'AUTH_FAILED') {
+          clearSavedAuth();
+        }
+        throw new Error(json.error || json.message || '伺服器處理失敗');
+      }
+      return json;
+    }
+
+    // ==================== 啟動初始化 ====================
+    restoreSavedAuth();
+    renderItems();
+    renderSignoffAreas();
+
+    if (!isApiConfigured()) {
+      const box = document.getElementById('configAlert');
+      box.innerHTML = '<b>⚙️ 尚未完成連線設定：</b>請打開 <code>index.html</code>，將最下方的 <code>GAS_API_URL</code> 換成你的 Apps Script <code>/exec</code> 網址，即可載入即時試算表成績。';
+      box.classList.remove('hidden');
+      document.getElementById('statsList').innerHTML = '<div style="text-align:center; padding:24px; color:#9ca3af;">等待填入 GAS_API_URL 後載入資料</div>';
+    } else {
+      initAppBackend();
+      loadStats();
+    }
+
+    async function initAppBackend() {
+      try {
+        const res = await callApi('init');
+        const data = res.data || {};
+        if (data.schoolDomain) {
+          document.getElementById('domainHint').textContent =
+            `限使用學校 Google 帳號（@${data.schoolDomain.replace(/^@/, '')}）登入`;
+        }
+        const sel = document.getElementById('classSelect');
+        sel.innerHTML = '<option value="">-- 請選擇班級 --</option>' +
+          (data.classList || []).map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)} 班</option>`).join('');
+      } catch (err) {
+        console.error('Init failed:', err);
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // ==================== Google Identity Services 登入管理 ====================
+    function restoreSavedAuth() {
+      try {
+        const raw = localStorage.getItem(AUTH_STORAGE_KEY);
+        if (!raw) return;
+        const saved = JSON.parse(raw);
+        if (saved.idToken && saved.email && (!saved.exp || Date.now() / 1000 < saved.exp - 60)) {
+          isLoggedIn = true;
+          currentIdToken = saved.idToken;
+          currentEmail = saved.email;
+          applyLoggedInUi(saved.email);
+        } else {
+          localStorage.removeItem(AUTH_STORAGE_KEY);
+        }
+      } catch (e) {}
+    }
+
+    function clearSavedAuth() {
+      isLoggedIn = false;
+      currentIdToken = '';
+      currentEmail = '';
+      localStorage.removeItem(AUTH_STORAGE_KEY);
+      document.getElementById('userEmail').textContent = '訪客檢視模式（成績與輪值查詢）';
+      document.getElementById('headerAuthBtn').textContent = '學校帳號登入';
+      document.getElementById('tabScore').textContent = '🔒 班級評分';
+      document.getElementById('tabSignoff').textContent = '🔒 巡檢簽退';
+    }
+
+    function applyLoggedInUi(email) {
+      document.getElementById('userEmail').textContent = `已登入評分員：${email}`;
+      document.getElementById('headerAuthBtn').textContent = '登出';
+      document.getElementById('tabScore').textContent = '📝 班級評分';
+      document.getElementById('tabSignoff').textContent = '✅ 巡檢簽退';
+    }
+
+    function renderGoogleSignInButton() {
+      const container = document.getElementById('gSignInBtn');
+      const errBox = document.getElementById('loginErrorBox');
+
+      if (!isClientIdConfigured()) {
+        container.innerHTML = '';
+        errBox.innerHTML = '<b>尚未設定 Google 登入用戶端 ID：</b><br>請至 Google Cloud Console 建立免費的 OAuth 2.0 網頁用戶端 ID，並貼入 <code>index.html</code> 與 <code>程式碼.gs</code> 的 <code>GOOGLE_CLIENT_ID</code>。';
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      if (!window.google || !google.accounts || !google.accounts.id) {
+        setTimeout(renderGoogleSignInButton, 300);
+        return;
+      }
+
+      if (!gsiInitialized) {
+        google.accounts.id.initialize({
+          client_id: GOOGLE_CLIENT_ID,
+          callback: handleGsiCredential,
+          auto_select: false,
+          cancel_on_tap_outside: true
+        });
+        gsiInitialized = true;
+      }
+
+      container.innerHTML = '';
+      google.accounts.id.renderButton(container, {
+        theme: 'outline',
+        size: 'large',
+        type: 'standard',
+        shape: 'pill',
+        text: 'signin_with',
+        width: 280,
+        locale: 'zh_TW'
+      });
+    }
+
+    async function handleGsiCredential(response) {
+      const statusEl = document.getElementById('loginStatusText');
+      const errBox = document.getElementById('loginErrorBox');
+      errBox.classList.add('hidden');
+      statusEl.textContent = '正在向學校系統驗證帳號權限...';
+      statusEl.classList.remove('hidden');
+
+      try {
+        const res = await callApi('login', { idToken: response.credential });
+        statusEl.classList.add('hidden');
+        if (res.ok) {
+          isLoggedIn = true;
+          currentIdToken = response.credential;
+          currentEmail = res.email;
+          localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({
+            idToken: response.credential,
+            email: res.email,
+            exp: res.exp || (Math.floor(Date.now() / 1000) + 3500)
+          }));
+          applyLoggedInUi(res.email);
+          showToast(`✅ 歡迎登入：${res.email}`);
+          switchMode(pendingMode || 'score');
+        } else {
+          errBox.textContent = res.message || '驗證未通過，請確認使用學校 Google 帳號。';
+          errBox.classList.remove('hidden');
+        }
+      } catch (err) {
+        statusEl.classList.add('hidden');
+        errBox.textContent = '驗證連線失敗：' + err.message;
+        errBox.classList.remove('hidden');
+      }
+    }
+
+    function onHeaderAuthClick() {
+      if (isLoggedIn) {
+        logoutApp();
+      } else {
+        pendingMode = 'score';
+        switchMode('score');
+      }
+    }
+
+    function logoutApp() {
+      clearSavedAuth();
+      if (window.google && google.accounts && google.accounts.id) {
+        google.accounts.id.disableAutoSelect();
+      }
+      document.getElementById('loginErrorBox').classList.add('hidden');
+      showToast('已登出評分模式');
+      switchMode('stats');
+    }
+
+    function switchMode(mode) {
+      currentMode = mode;
+      document.getElementById('tabStats').classList.toggle('active', mode === 'stats');
+      document.getElementById('tabScore').classList.toggle('active', mode === 'score');
+      document.getElementById('tabSignoff').classList.toggle('active', mode === 'signoff');
+      document.getElementById('tabPublic').classList.toggle('active', mode === 'public');
+
+      if ((mode === 'score' || mode === 'signoff') && !isLoggedIn) {
+        pendingMode = mode;
+        document.getElementById('modeStats').classList.add('hidden');
+        document.getElementById('modeScore').classList.add('hidden');
+        document.getElementById('modeSignoff').classList.add('hidden');
+        document.getElementById('modePublic').classList.add('hidden');
+        document.getElementById('bottomBar').classList.add('hidden');
+        document.getElementById('modeLogin').classList.remove('hidden');
+        renderGoogleSignInButton();
+        return;
+      }
+
+      document.getElementById('modeLogin').classList.add('hidden');
+      document.getElementById('modeStats').classList.toggle('hidden', mode !== 'stats');
+      document.getElementById('modeScore').classList.toggle('hidden', mode !== 'score');
+      document.getElementById('modeSignoff').classList.toggle('hidden', mode !== 'signoff');
+      document.getElementById('modePublic').classList.toggle('hidden', mode !== 'public');
+
+      const showBottom = (mode === 'score' || mode === 'signoff');
+      document.getElementById('bottomBar').classList.toggle('hidden', !showBottom);
+      document.getElementById('scoreSummary').classList.toggle('hidden', mode !== 'score');
+      document.getElementById('submitBtn').textContent = mode === 'score' ? '送出評分紀錄' : '確認今日巡檢完畢簽退';
+
+      if (mode === 'stats' && isApiConfigured()) loadStats();
+      if (mode === 'public' && isApiConfigured()) loadPublicInfo(false);
+    }
+
+    // ==================== 校區平面圖全螢幕放大檢視 ====================
+    function openMapZoom() {
+      mapZoomPct = window.innerWidth < 600 ? 180 : 100;
+      applyMapZoom();
+      document.getElementById('mapZoomModal').classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeMapZoom(e) {
+      if (e && e.target && e.target.id !== 'mapZoomModal') return;
+      document.getElementById('mapZoomModal').classList.add('hidden');
+      document.body.style.overflow = '';
+    }
+
+    function adjustMapZoom(delta) {
+      mapZoomPct = Math.max(80, Math.min(320, mapZoomPct + delta));
+      applyMapZoom();
+    }
+
+    function resetMapZoom() {
+      mapZoomPct = 100;
+      applyMapZoom();
+    }
+
+    function applyMapZoom() {
+      document.getElementById('mapZoomImg').style.width = mapZoomPct + '%';
+      document.getElementById('zoomPctLabel').textContent = mapZoomPct + '%';
+    }
+
+    // ==================== 公開分頁：評分輪值／掃區分配／平面圖 ====================
+    function switchPublicSub(sub) {
+      publicSubMode = sub;
+      document.getElementById('subPubRoster').classList.toggle('active', sub === 'roster');
+      document.getElementById('subPubZones').classList.toggle('active', sub === 'zones');
+      document.getElementById('subPubMap').classList.toggle('active', sub === 'map');
+
+      document.getElementById('pubRosterPane').classList.toggle('hidden', sub !== 'roster');
+      document.getElementById('pubZonesPane').classList.toggle('hidden', sub !== 'zones');
+      document.getElementById('pubMapPane').classList.toggle('hidden', sub !== 'map');
+    }
+
+    async function loadPublicInfo(forceReload) {
+      if (publicData && !forceReload) {
+        renderPublicAll();
+        return;
+      }
+      document.getElementById('rosterContainer').innerHTML = '<div style="text-align:center; padding:20px; color:#6b7280;">載入公開輪值與掃區資料中...</div>';
+      try {
+        const res = await callApi('public');
+        publicData = res.data;
+        renderPublicAll();
+      } catch (err) {
+        document.getElementById('rosterContainer').innerHTML = `<div style="color:#dc2626; padding:12px;">載入失敗：${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    function renderPublicAll() {
+      if (!publicData) return;
+      const sel = document.getElementById('rosterWeekSelect');
+      const weeks = publicData.weeks || [];
+      sel.innerHTML = weeks.length > 0
+        ? weeks.map(w => `<option value="${escapeHtml(w)}">${escapeHtml(w)}</option>`).join('')
+        : '<option value="">尚未設定週次輪值</option>';
+      renderRoster();
+      renderZones();
+    }
+
+    function renderRoster() {
+      const box = document.getElementById('rosterContainer');
+      if (!publicData || !publicData.roster || publicData.roster.length === 0) {
+        box.innerHTML = '<div style="text-align:center; padding:24px; color:#6b7280; font-size:13px;">目前尚未匯入評分輪值學號。<br>請至試算表「評分輪值表」分頁填入每週每天的評分員學號。</div>';
+        return;
+      }
+
+      const selectedWeek = document.getElementById('rosterWeekSelect').value;
+      const items = publicData.roster.filter(r => !selectedWeek || r.week === selectedWeek);
+      const dayOrder = ['週一', '週二', '週三', '週四', '週五'];
+
+      const grouped = {};
+      items.forEach(it => {
+        const d = it.day || '其他';
+        if (!grouped[d]) grouped[d] = [];
+        grouped[d].push(it);
+      });
+
+      const days = Object.keys(grouped).sort((a, b) => {
+        const ia = dayOrder.indexOf(a), ib = dayOrder.indexOf(b);
+        return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+      });
+
+      box.innerHTML = days.map(day => {
+        const entriesHtml = grouped[day].map(en => {
+          const chips = en.studentIds.length > 0
+            ? en.studentIds.map(id => `<span class="id-chip">${escapeHtml(id)}</span>`).join('')
+            : '<span style="font-size:12px; color:#9ca3af;">未指派</span>';
+          return `
+            <div class="roster-entry">
+              ${en.area ? `<div class="roster-area">📍 ${escapeHtml(en.area)}</div>` : ''}
+              <div class="id-chip-wrap">${chips}</div>
+            </div>`;
+        }).join('');
+        return `
+          <div class="roster-day-card">
+            <div class="roster-day-head"><span>📅 ${escapeHtml(day)}</span><span style="font-size:11px; color:#6b7280;">公開學號</span></div>
+            ${entriesHtml}
+          </div>`;
+      }).join('');
+    }
+
+    function selectZoneGrade(g) {
+      zoneGrade = g;
+      document.getElementById('zpillAll').classList.toggle('active', g === 'all');
+      document.getElementById('zpill1').classList.toggle('active', g === '1');
+      document.getElementById('zpill2').classList.toggle('active', g === '2');
+      document.getElementById('zpill3').classList.toggle('active', g === '3');
+      renderZones();
+    }
+
+    function renderZones() {
+      if (!publicData) return;
+      const kw = (document.getElementById('zoneSearch').value || '').trim().toLowerCase();
+      const filtered = (publicData.zones || []).filter(z => {
+        if (zoneGrade !== 'all' && z.className.charAt(0) !== zoneGrade) return false;
+        if (kw && !z.className.toLowerCase().includes(kw) && !z.areaText.toLowerCase().includes(kw)) return false;
+        return true;
+      });
+
+      document.getElementById('zoneSummary').textContent = `115學年度整潔區域分配表｜共顯示 ${filtered.length} 班`;
+      const box = document.getElementById('zoneList');
+      if (filtered.length === 0) {
+        box.innerHTML = '<div style="text-align:center; padding:24px; color:#9ca3af;">查無符合條件的班級或掃區</div>';
+        return;
+      }
+
+      box.innerHTML = filtered.map(z => `
+        <div class="zone-card">
+          <div class="zone-head"><span class="zone-cls">${escapeHtml(z.className)} 班</span></div>
+          <div class="zone-body">${escapeHtml(z.areaText)}</div>
+        </div>`).join('');
+    }
+
+    // ==================== 成績統整與每週排名 ====================
+    function switchStatsSub(sub) {
+      statsSubMode = sub;
+      document.getElementById('subDaily').classList.toggle('active', sub === 'daily');
+      document.getElementById('subWeekly').classList.toggle('active', sub === 'weekly');
+      document.getElementById('saveWeekBtn').classList.toggle('hidden', sub !== 'weekly');
+      document.getElementById('weeklyHighlights').classList.toggle('hidden', sub !== 'weekly');
+      if (isApiConfigured()) loadStats();
+    }
+
+    function selectGrade(g) {
+      currentGrade = g;
+      ['1', '2', '3'].forEach(k => document.getElementById('pill' + k).classList.toggle('active', k === g));
+      renderStatsList();
+    }
+
+    async function loadStats() {
+      const dateStr = document.getElementById('statsDate').value;
+      document.getElementById('statsList').innerHTML =
+        `<div style="text-align:center; padding:24px; color:#6b7280;">正在統整${statsSubMode === 'daily' ? '每日' : '本週'}各班成績...</div>`;
+      if (statsSubMode === 'weekly') document.getElementById('weeklyHighlights').innerHTML = '';
+
+      try {
+        if (statsSubMode === 'daily') {
+          const res = await callApi('daily', { date: dateStr });
+          dailyData = res.data;
+        } else {
+          const res = await callApi('weekly', { date: dateStr });
+          weeklyData = res.data;
+        }
+        renderStatsList();
+      } catch (err) {
+        document.getElementById('statsList').innerHTML =
+          `<div style="color:#dc2626; padding:16px;">讀取失敗：${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    function getMedal(rank) {
+      return rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : rank;
+    }
+
+    function renderStatsList() {
+      const gradeName = { '1': '高一', '2': '高二', '3': '高三' }[currentGrade] || '';
+      const box = document.getElementById('statsList');
+      const hlBox = document.getElementById('weeklyHighlights');
+
+      if (statsSubMode === 'daily') {
+        hlBox.classList.add('hidden');
+        if (!dailyData) return;
+        const list = dailyData.grades[currentGrade] || [];
+        const failCount = list.filter(x => x.isFail).length;
+        const hasRecCount = list.filter(x => x.records && x.records.length > 0).length;
+        document.getElementById('statsSummary').textContent =
+          `${dailyData.date}｜${gradeName}（依班級排序）｜有加減分 ${hasRecCount} 班、不及格 ${failCount} 班｜點擊班級可看原因與照片`;
+
+        box.innerHTML = list.map(item => {
+          const hasRec = item.records && item.records.length > 0;
+          const rowCls = item.isFail ? 'fail-row' : (item.isBonusOnly ? 'top-row' : '');
+          const scoreCls = item.isFail ? 'fail' : (item.finalScore > (dailyData.fullScore || 100) ? 'bonus' : '');
+          const clickAttr = hasRec ? `onclick="openDailyDetail('${escapeHtml(item.className)}')"` : '';
+          const photoBadge = item.photoCount > 0 ? `・📷 ${item.photoCount} 張` : '';
+          const hintText = item.deduction > 0
+            ? `🔍 查看扣分原因${photoBadge} ▸`
+            : `🔍 查看加分明細${photoBadge} ▸`;
+
+          return `
+            <div class="rank-row ${rowCls} ${hasRec ? 'clickable' : ''}" ${clickAttr}>
+              <div class="rank-top">
+                <div class="rank-left">
+                  <div class="rank-num">${escapeHtml(item.className)}</div>
+                  <div>
+                    <div class="rank-cls">
+                      <span>${escapeHtml(item.className)} 班</span>
+                      <span class="rank-pill-sm">第 ${item.rank} 名</span>
+                    </div>
+                    <div class="rank-sub">${escapeHtml(item.summary)}</div>
+                    ${hasRec ? `<div class="detail-hint">${hintText}</div>` : ''}
+                  </div>
+                </div>
+                <div class="rank-right">
+                  <div class="rank-score ${scoreCls}">${item.finalScore} 分</div>
+                  ${item.isFail ? '<div class="fail-tag">須補打掃</div>' : ''}
+                </div>
+              </div>
+            </div>`;
+        }).join('');
+      } else {
+        if (!weeklyData) return;
+        const list = weeklyData.grades[currentGrade] || [];
+        const hl = (weeklyData.highlights && weeklyData.highlights[currentGrade]) || { top: [], bottom: [] };
+
+        document.getElementById('statsSummary').textContent =
+          `週期：${weeklyData.weekRange}｜已計分 ${weeklyData.countedDays} 天（停評 ${weeklyData.holidayCount} 天）｜下方列表依班級排序`;
+
+        const topHtml = hl.top.length > 0
+          ? hl.top.map(it => `
+              <div class="hl-item">
+                <span class="hl-cls">${it.rank <= 3 ? getMedal(it.rank) : `第${it.rank}名`} ${escapeHtml(it.className)} 班</span>
+                <span class="hl-sc-top">${it.avgScore} 分</span>
+              </div>`).join('')
+          : '<div class="hl-empty">尚無資料</div>';
+
+        const botHtml = hl.bottom.length > 0
+          ? hl.bottom.map(it => `
+              <div class="hl-item">
+                <span class="hl-cls">第${it.rank}名 ${escapeHtml(it.className)} 班</span>
+                <span class="hl-sc-bot">${it.avgScore} 分</span>
+              </div>`).join('')
+          : '<div class="hl-empty">目前各班皆滿分，無待加強班級</div>';
+
+        hlBox.innerHTML = `
+          <div class="hl-grid">
+            <div class="hl-box hl-top">
+              <div class="hl-title">🌟 優良（前 ${weeklyData.topCount} 名）</div>
+              ${topHtml}
+            </div>
+            <div class="hl-box hl-bottom">
+              <div class="hl-title">⚠️ 待加強（後 ${weeklyData.bottomCount} 名）</div>
+              ${botHtml}
+            </div>
+          </div>`;
+        hlBox.classList.remove('hidden');
+
+        box.innerHTML = list.map(item => {
+          const rankCls = item.rank <= 3 ? `rank-num rank-${item.rank}` : 'rank-num';
+          const rowCls = item.tier === 'top' ? 'top-row' : (item.tier === 'bottom' ? 'fail-row' : '');
+          const tierBadge = item.tier === 'top'
+            ? '<span class="tier-badge tier-top">🌟 優良</span>'
+            : (item.tier === 'bottom' ? '<span class="tier-badge tier-bottom">⚠️ 待加強</span>' : '');
+          const bonusTxt = item.totalBonus > 0 ? `｜加 +${item.totalBonus}` : '';
+
+          const chips = item.dailyScores.map(d => {
+            let cls = 'day-chip', txt = '—';
+            if (d.status === 'holiday') { cls += ' chip-holiday'; txt = '停評'; }
+            else if (d.status === 'bonus') { cls += ' chip-bonus'; txt = d.score; }
+            else if (d.status === 'full') { cls += ' chip-full'; txt = d.score; }
+            else if (d.status === 'deduct') { cls += ' chip-deduct'; txt = d.score; }
+            else if (d.status === 'fail') { cls += ' chip-fail'; txt = d.score; }
+            return `<div class="${cls}"><span class="d-lbl">週${d.label}</span><span class="d-val">${txt}</span></div>`;
+          }).join('');
+
+          return `
+            <div class="rank-row ${rowCls}">
+              <div class="rank-top">
+                <div class="rank-left">
+                  <div class="${rankCls}">${item.rank <= 3 ? getMedal(item.rank) : `第${item.rank}`}</div>
+                  <div>
+                    <div class="rank-cls"><span>${escapeHtml(item.className)} 班</span>${tierBadge}</div>
+                    <div class="rank-sub">週總分 ${item.totalScore}｜扣 -${item.totalDeduction}${bonusTxt}${item.failDays > 0 ? `｜不及格 ${item.failDays} 天` : ''}</div>
+                  </div>
+                </div>
+                <div class="rank-right">
+                  <div class="rank-score ${item.tier === 'bottom' || item.avgScore < weeklyData.passThreshold ? 'fail' : ''}">${item.avgScore} 分</div>
+                  <div style="font-size:11px; color:#6b7280;">週平均</div>
+                </div>
+              </div>
+              <div class="week-chips">${chips}</div>
+            </div>`;
+        }).join('');
+      }
+    }
+
+    // ==================== 每日明細與照片彈窗 ====================
+    function openDailyDetail(className) {
+      if (!dailyData) return;
+      const list = dailyData.grades[currentGrade] || [];
+      const item = list.find(x => x.className === className);
+      if (!item || !item.records || item.records.length === 0) return;
+
+      document.getElementById('modalTitle').textContent = `${item.className} 班｜${dailyData.date} 評分明細`;
+
+      const scoreColor = item.isFail ? '#dc2626' : (item.finalScore > (dailyData.fullScore || 100) ? '#0284c7' : '#16a34a');
+      const summaryHtml = `
+        <div class="modal-summary">
+          <div>
+            <b>當日總分：</b><span style="font-size:18px; font-weight:800; color:${scoreColor};">${item.finalScore} 分</span>
+            <span style="margin-left:6px; color:#64748b;">（第 ${item.rank} 名）</span>
+          </div>
+          <div style="font-size:12px;">
+            ${item.deduction > 0 ? `<span style="color:#dc2626; font-weight:700;">扣 -${item.deduction}</span>` : ''}
+            ${item.deduction > 0 && item.bonus > 0 ? ' / ' : ''}
+            ${item.bonus > 0 ? `<span style="color:#16a34a; font-weight:700;">加 +${item.bonus}</span>` : ''}
+          </div>
+        </div>`;
+
+      const recsHtml = item.records.map(rec => {
+        const badges = [];
+        if (rec.deduction > 0) badges.push(`<span class="badge b-25">-${rec.deduction} 分</span>`);
+        if (rec.bonus > 0) badges.push(`<span class="badge b-plus">+${rec.bonus} 分</span>`);
+
+        const itemsHtml = (rec.itemsList || []).map(it => {
+          const isBonus = /\(\+\d+\)/.test(it);
+          return `<li class="${isBonus ? 'rec-item-bon' : 'rec-item-ded'}">${isBonus ? '🟢 ' : '🔴 '}${escapeHtml(it)}</li>`;
+        }).join('');
+
+        const noteHtml = rec.note ? `<div class="rec-note">💬 <b>評分說明：</b>${escapeHtml(rec.note)}</div>` : '';
+        const photosHtml = (rec.photos && rec.photos.length > 0)
+          ? `<div style="font-size:12px; font-weight:700; color:#374151; margin-top:6px;">📷 現場照片（點擊可開原圖）</div>
+             <div class="rec-photos">${rec.photos.map((p, idx) => `
+               <a class="rec-photo-link" href="${escapeHtml(p.viewUrl)}" target="_blank" rel="noopener">
+                 <img src="${escapeHtml(p.thumbUrl)}" alt="現場照片 ${idx + 1}" onerror="this.style.display='none';">
+                 <div class="rec-photo-cap">🔍 檢視照片 ${idx + 1}</div>
+               </a>`).join('')}</div>`
+          : '<div style="font-size:12px; color:#9ca3af; margin-top:4px;">📷 此筆紀錄未附現場照片</div>';
+
+        return `
+          <div class="rec-card">
+            <div class="rec-head">
+              <div><span class="rec-area">📍 ${escapeHtml(rec.area)}</span>${rec.time ? `<span class="rec-time">${escapeHtml(rec.time)}</span>` : ''}</div>
+              <div style="display:flex; gap:4px;">${badges.join('')}</div>
+            </div>
+            <ul class="rec-item-list">${itemsHtml || '<li style="color:#6b7280;">無項目明細</li>'}</ul>
+            ${noteHtml}
+            ${photosHtml}
+          </div>`;
+      }).join('');
+
+      document.getElementById('modalBody').innerHTML = summaryHtml + recsHtml;
+      document.getElementById('detailModal').classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeDetailModal(e) {
+      if (e && e.target && e.target.id !== 'detailModal') return;
+      document.getElementById('detailModal').classList.add('hidden');
+      document.body.style.overflow = '';
+    }
+
+    async function saveWeeklyToSheet() {
+      if (!isLoggedIn) {
+        showToast('請先以學校 Google 帳號登入再寫入試算表！');
+        pendingMode = 'stats';
+        switchMode('score');
+        return;
+      }
+      const btn = document.getElementById('saveWeekBtn');
+      const dateStr = document.getElementById('statsDate').value;
+      btn.disabled = true;
+      btn.textContent = '正在寫入試算表...';
+
+      try {
+        const res = await callApi('saveWeekly', { date: dateStr, idToken: currentIdToken });
+        const d = res.data || {};
+        showToast(`✅ 已存檔 ${d.weekRange} 共 ${d.count} 班結算成績`);
+      } catch (err) {
+        alert('寫入失敗：' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '💾 將本週結算寫入試算表（含優良／待加強）';
+      }
+    }
+
+    // ==================== 班級評分（扣分＋加分）與壓縮拍照 ====================
+    function selectArea(area, el) {
+      currentArea = area;
+      document.querySelectorAll('.area-btn').forEach(b => b.classList.remove('active'));
+      el.classList.add('active');
+      document.getElementById('areaTag').textContent = area;
+      renderItems();
+    }
+
+    function renderItems() {
+      const box = document.getElementById('itemsContainer');
+      const group = AREA_ITEMS[currentArea] || { deduct: [], bonus: [] };
+
+      const dedHtml = group.deduct.map(it => `
+        <label class="item-row" onclick="toggleItem(this, 'deduct')">
+          <input type="checkbox" value="${escapeHtml(it.name)}" data-kind="deduct" data-score="${it.score}">
+          <span class="item-text">${escapeHtml(it.name.replace(/\s*\(-\d+\)/, ''))}</span>
+          <span class="badge b-${it.score}">-${it.score} 分</span>
+        </label>
+      `).join('');
+
+      const bonHtml = group.bonus.map(it => `
+        <label class="item-row" onclick="toggleItem(this, 'bonus')">
+          <input type="checkbox" value="${escapeHtml(it.name)}" data-kind="bonus" data-score="${it.score}">
+          <span class="item-text">${escapeHtml(it.name.replace(/\s*\(\+\d+\)/, ''))}</span>
+          <span class="badge b-plus">+${it.score} 分</span>
+        </label>
+      `).join('');
+
+      box.innerHTML = `
+        <div class="item-group-title igt-deduct">🔴 扣分項目</div>
+        ${dedHtml}
+        <div class="item-group-title igt-bonus">🟢 加分項目（表現優良獎勵）</div>
+        ${bonHtml}
+      `;
+      updateScore();
+    }
+
+    function renderSignoffAreas() {
+      const areas = ['教室內掃', '外掃區', '廁所', '資源回收'];
+      document.getElementById('signoffAreas').innerHTML = areas.map(a => `
+        <label class="item-row" onclick="toggleItem(this, 'signoff')">
+          <input type="checkbox" value="${a}">
+          <span class="item-text">${a}</span>
+          <span style="color:#16a34a; font-weight:700;">✔</span>
+        </label>
+      `).join('');
+    }
+
+    function toggleItem(el, kind) {
+      setTimeout(() => {
+        const cb = el.querySelector('input');
+        if (kind === 'bonus') el.classList.toggle('checked-bonus', cb.checked);
+        else el.classList.toggle('checked', cb.checked);
+        if (currentMode === 'score') updateScore();
+      }, 0);
+    }
+
+    function updateScore() {
+      let ded = 0, bon = 0;
+      document.querySelectorAll('#itemsContainer input:checked').forEach(cb => {
+        const val = Number(cb.dataset.score) || 0;
+        if (cb.dataset.kind === 'bonus') bon += val;
+        else ded += val;
+      });
+      const net = bon - ded;
+      const el = document.getElementById('totalNet');
+      el.classList.remove('neg', 'pos');
+      if (ded > 0 && bon > 0) {
+        el.textContent = `${net >= 0 ? '+' : ''}${net} 分`;
+        el.classList.add(net >= 0 ? 'pos' : 'neg');
+      } else if (ded > 0) {
+        el.textContent = `-${ded} 分`;
+        el.classList.add('neg');
+      } else if (bon > 0) {
+        el.textContent = `+${bon} 分`;
+        el.classList.add('pos');
+      } else {
+        el.textContent = '0 分';
+      }
+    }
+
+    // 前端自動壓縮照片（最長邊 1280px），大幅加快手機行動網路上傳速度
+    function compressImageFile(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = reject;
+        reader.onload = e => {
+          const img = new Image();
+          img.onerror = reject;
+          img.onload = () => {
+            const maxDim = 1280;
+            let w = img.width, h = img.height;
+            if (w > maxDim || h > maxDim) {
+              if (w >= h) { h = Math.round(h * maxDim / w); w = maxDim; }
+              else { w = Math.round(w * maxDim / h); h = maxDim; }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
+            resolve({ dataUrl, base64: dataUrl.split(',')[1], mimeType: 'image/jpeg' });
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function handlePhotos(files) {
+      selectedPhotos = [];
+      const preview = document.getElementById('photoPreview');
+      preview.innerHTML = '';
+      const list = Array.from(files).slice(0, 3);
+      for (const file of list) {
+        try {
+          const compressed = await compressImageFile(file);
+          selectedPhotos.push({ base64: compressed.base64, mimeType: compressed.mimeType });
+          const img = document.createElement('img');
+          img.src = compressed.dataUrl;
+          preview.appendChild(img);
+        } catch (err) {
+          showToast('部分照片讀取失敗，請重試');
+        }
+      }
+    }
+
+    async function submitData() {
+      if (!isLoggedIn || !currentIdToken) {
+        showToast('請先以學校 Google 帳號登入！');
+        switchMode(currentMode);
+        return;
+      }
+
+      const btn = document.getElementById('submitBtn');
+      let payload = { type: currentMode };
+
+      if (currentMode === 'score') {
+        const cls = document.getElementById('classSelect').value;
+        const items = Array.from(document.querySelectorAll('#itemsContainer input:checked')).map(c => c.value);
+        if (!cls) return showToast('請先選擇受評班級！');
+        if (items.length === 0) return showToast('請至少勾選一項扣分或加分項目！');
+        payload.className = cls;
+        payload.area = currentArea;
+        payload.items = items;
+        payload.note = document.getElementById('scoreNote').value.trim();
+        payload.photos = selectedPhotos;
+      } else {
+        const areas = Array.from(document.querySelectorAll('#signoffAreas input:checked')).map(c => c.value);
+        if (areas.length === 0) return showToast('請勾選已完成巡檢的掃區！');
+        payload.areas = areas;
+        payload.note = document.getElementById('signoffNote').value.trim();
+      }
+
+      btn.disabled = true;
+      btn.textContent = '傳送中，請稍候...';
+
+      try {
+        const res = await callApi('submit', { payload, idToken: currentIdToken });
+        const d = res.data || {};
+        if (currentMode === 'score') {
+          const parts = [];
+          if (d.deduction > 0) parts.push(`扣 ${d.deduction} 分`);
+          if (d.bonus > 0) parts.push(`加 ${d.bonus} 分`);
+          showToast(`✅ 已送出！${parts.join('、') || '紀錄完成'}`);
+          document.getElementById('classSelect').value = '';
+          document.getElementById('scoreNote').value = '';
+          document.getElementById('photoInput').value = '';
+          document.getElementById('photoPreview').innerHTML = '';
+          selectedPhotos = [];
+          renderItems();
+        } else {
+          showToast('✅ 今日巡檢簽退完成！');
+        }
+      } catch (err) {
+        alert('送出失敗：' + err.message);
+        if (!isLoggedIn) switchMode(currentMode);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = currentMode === 'score' ? '送出評分紀錄' : '確認今日巡檢完畢簽退';
+      }
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      setTimeout(() => t.classList.add('hidden'), 2600);
+    }
+  </script>
+</body>
+</html>
